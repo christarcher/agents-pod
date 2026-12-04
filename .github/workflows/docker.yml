@@ -50,18 +50,19 @@ jobs:
           accept="Accept: application/vnd.github+json"
           api="https://api.github.com/user/packages/container/agents-pod/versions"
 
-          # 列出全部版本 (GHCR 每次推送都会产生一个新 version), API 返回按时间倒序
           versions=$(curl -fsSL -H "$auth" -H "$accept" "${api}?per_page=100")
           count=$(jq 'length' <<<"$versions")
+          echo "Found ${count} version(s) in registry."
 
-          if [ "$count" -le 1 ]; then
-            echo "Only ${count} version(s) in registry, nothing to clean."
+          # 不依赖 API 返回顺序: 只删除不带 latest 标签的版本。
+          # 一个 tag 同一时刻只指向一个 version, 刚推送的 :latest 一定被保留。
+          stale=$(jq -r 'map(select(((.metadata.container.tags // []) | index("latest")) | not)) | .[].id' <<<"$versions")
+          if [ -z "$stale" ]; then
+            echo "No stale versions to delete."
             exit 0
           fi
 
-          echo "Found ${count} versions, keeping the newest one and deleting the rest."
-          # 保留第一个 (最新), 删除其余
-          jq -r '.[].id' <<<"$versions" | tail -n +2 | while read -r id; do
+          echo "$stale" | while read -r id; do
             [ -z "$id" ] && continue
             echo "Deleting version ${id} ..."
             if ! curl -fsSL -X DELETE -H "$auth" -H "$accept" "${api}/${id}"; then
