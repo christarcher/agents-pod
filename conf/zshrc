@@ -1,0 +1,64 @@
+# ~/.zshrc — admin 工作环境 (oh-my-zsh), 安装自 conf/zshrc
+
+export ZSH="$HOME/.oh-my-zsh"
+ZSH_THEME="robbyrussell"
+zstyle ':omz:update' mode disabled          # never auto-update oh-my-zsh
+
+# Stop oh-my-zsh from loading bracketed-paste-magic / url-quote-magic, the zle
+# widgets that backslash-escape spaces & special chars (?, &, ~, …) when you
+# PASTE into the terminal. Must be set BEFORE sourcing oh-my-zsh.sh.
+DISABLE_MAGIC_FUNCTIONS=true
+
+# git            : branch info + aliases
+# extract        : `x <archive>` unpacks any archive format (tar/zip/gz/...)
+# sudo           : press Esc twice to prepend sudo to the current/last command
+# autosuggestions: fish-style history suggestions as you type
+# syntax-highlight: colourises the command line; MUST be last in the list
+plugins=(git extract sudo zsh-autosuggestions zsh-syntax-highlighting)
+
+[ -f "$ZSH/oh-my-zsh.sh" ] && source "$ZSH/oh-my-zsh.sh"
+
+# Home / End / Delete — bind BOTH the SS3 (^[OH/^[OF) and CSI (^[[H/^[[F)
+# variants, plus the ~-terminated forms, so these keys work across terminals,
+# tmux and keypad application mode. Must come AFTER sourcing oh-my-zsh.
+bindkey '^[[H'  beginning-of-line
+bindkey '^[OH'  beginning-of-line
+bindkey '^[[1~' beginning-of-line
+bindkey '^[[F'  end-of-line
+bindkey '^[OF'  end-of-line
+bindkey '^[[4~' end-of-line
+bindkey '^[[3~' delete-char
+
+export LANG=zh_CN.UTF-8
+export LC_ALL=zh_CN.UTF-8
+export EDITOR=vim
+
+# --- Codex / Claude Code / cc-switch 持久化目录 ------------------------------
+export CODEX_HOME="/data/.codex"
+export CLAUDE_CONFIG_DIR="/data/.claude"
+export CC_SWITCH_CONFIG_DIR="/data/.cc-switch"
+
+# --- Claude Code: 关闭遥测 / 错误上报 -----------------------------------------
+export DISABLE_TELEMETRY=1
+export DISABLE_ERROR_REPORTING=1
+export CLAUDE_CODE_ENABLE_TELEMETRY=0
+
+# --- Claude Code: 跳过包括 bypass 模式下仍会询问的权限 -------------------------
+export CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1
+
+# --- npm: per-user global prefix ---------------------------------------------
+# `npm install -g <pkg>` installs into ~/.npm-global instead of /usr/local,
+# so the non-root admin user can add/update global CLIs without sudo.
+export NPM_CONFIG_PREFIX="$HOME/.npm-global"
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$PATH"
+
+# --- 容器环境变量 & 用户自定义 --------------------------------------------------
+[ -f /etc/audit-env ] && source /etc/audit-env
+[ -f /data/custom.sh ] && source /data/custom.sh
+
+# --- Auto-attach tmux ---------------------------------------------------------
+if [[ $- == *i* ]] && [ -z "${TMUX}" ]; then
+    exec /tmux.sh
+fi
+
+# --- your own aliases / exports below ---------------------------------------
