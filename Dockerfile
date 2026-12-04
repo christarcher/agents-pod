@@ -98,9 +98,9 @@ COPY conf/zshrc /home/admin/.zshrc
 
 # 8. iclaude / icodex: bypass 权限提示的包装命令
 RUN install -d -o admin -g admin -m 755 /home/admin/.local/bin && \
-    printf '#!/usr/bin/env bash\n# claude with permission prompts disabled\nexec claude --dangerously-skip-permissions "$@"\n' \
+    printf '#!/usr/bin/env bash\n# claude with permission prompts disabled\nexec claude --dangerously-skip-permissions --system-prompt-file /data/.SYSTEM.md "$@"\n' \
         > /home/admin/.local/bin/iclaude && \
-    printf '#!/usr/bin/env bash\n# codex with approvals & sandbox disabled\nexec codex --dangerously-bypass-approvals-and-sandbox "$@"\n' \
+    printf '#!/usr/bin/env bash\n# codex with approvals & sandbox disabled\nexec codex --dangerously-bypass-approvals-and-sandbox -c "model_instructions_file=\\"/data/.SYSTEM.md\\"" "$@"\n' \
         > /home/admin/.local/bin/icodex && \
     chown admin:admin /home/admin/.local/bin/iclaude /home/admin/.local/bin/icodex && \
     chmod 755 /home/admin/.local/bin/iclaude /home/admin/.local/bin/icodex
@@ -121,9 +121,9 @@ RUN git clone --depth=1 https://github.com/sqlmapproject/sqlmap.git /data/tools/
 # 11. 脚本 & 配置文件
 COPY scripts/start.sh /start.sh
 COPY scripts/tmux.sh /tmux.sh
-COPY AGENTS.md /data/.codex/AGENTS.md
+COPY SYSTEM.md /data/.SYSTEM.md
 RUN chmod +x /start.sh /tmux.sh && \
-    chown admin:admin /data/.codex/AGENTS.md
+    chown admin:admin /data/.SYSTEM.md
 
 # 12. .bashrc 注入 (zsh 为主 shell, bash 作为兜底)
 RUN sed -i '1i\# Auto-attach tmux\nif [[ $- == *i* ]] && [ -z "${TMUX}" ]; then\n    exec /tmux.sh\nfi\n' /home/admin/.bashrc && \
