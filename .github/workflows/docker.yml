@@ -41,35 +41,6 @@ jobs:
           pull: true
           tags: ${{ env.IMAGE }}:latest
 
-      - name: Delete old image versions (keep only the newest)
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          auth="Authorization: Bearer ${GHCR_TOKEN}"
-          accept="Accept: application/vnd.github+json"
-          api="https://api.github.com/user/packages/container/agents-pod/versions"
-
-          versions=$(curl -fsSL -H "$auth" -H "$accept" "${api}?per_page=100")
-          count=$(jq 'length' <<<"$versions")
-          echo "Found ${count} version(s) in registry."
-
-          # 不依赖 API 返回顺序: 只删除不带 latest 标签的版本。
-          # 一个 tag 同一时刻只指向一个 version, 刚推送的 :latest 一定被保留。
-          stale=$(jq -r 'map(select(((.metadata.container.tags // []) | index("latest")) | not)) | .[].id' <<<"$versions")
-          if [ -z "$stale" ]; then
-            echo "No stale versions to delete."
-            exit 0
-          fi
-
-          echo "$stale" | while read -r id; do
-            [ -z "$id" ] && continue
-            echo "Deleting version ${id} ..."
-            if ! curl -fsSL -X DELETE -H "$auth" -H "$accept" "${api}/${id}"; then
-              echo "::warning::Failed to delete version ${id}"
-            fi
-          done
-
       - name: Summarize result
         shell: bash
         run: |
@@ -79,5 +50,4 @@ jobs:
             echo "- Branch: \`${{ github.ref_name }}\`"
             echo "- Commit: \`${{ github.sha }}\`"
             echo "- Image: \`${{ env.IMAGE }}:latest\`"
-            echo "- Old registry versions were deleted; only the newest remains."
           } >> "$GITHUB_STEP_SUMMARY"
