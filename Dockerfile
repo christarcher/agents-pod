@@ -63,6 +63,7 @@ RUN curl -fsSL --retry 3 \
 RUN locale-gen zh_CN.UTF-8 && update-locale LANG=zh_CN.UTF-8
 
 COPY scripts/nginx.conf /etc/nginx/nginx.conf
+COPY conf/tmux.conf /etc/tmux.conf
 
 # 4. Codex & Claude Code
 RUN npm install --global @openai/codex@latest @anthropic-ai/claude-code@latest && \
@@ -121,8 +122,9 @@ RUN git clone --depth=1 https://github.com/sqlmapproject/sqlmap.git /data/tools/
 # 11. 脚本 & 配置文件
 COPY scripts/start.sh /start.sh
 COPY scripts/tmux.sh /tmux.sh
+COPY scripts/container-info.sh /usr/local/bin/container-info
 COPY SYSTEM.md /data/.SYSTEM.md
-RUN chmod +x /start.sh /tmux.sh && \
+RUN chmod +x /start.sh /tmux.sh /usr/local/bin/container-info && \
     chown admin:admin /data/.SYSTEM.md
 
 # 12. .bashrc 注入 (zsh 为主 shell, bash 作为兜底)

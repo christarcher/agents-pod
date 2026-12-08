@@ -26,7 +26,7 @@ docker build --pull --no-cache -t codex-auditor-web .
 
 | 方式 | 地址 |
 |---|---|
-| Web 终端 | `http://<host>:8981` (HTTP Basic 认证, 用户 `admin`) |
+| Web 终端 | `http://<host>:8981`（默认 `agent-default`）<br>`http://<host>:8981/?arg=task1`（`agent-task1`）(HTTP Basic 认证, 用户 `admin`) |
 | 文件管理 | `http://<host>:8981/files/` |
 | 容器内 shell | `docker exec -it <container> bash` (默认 root) |
 
@@ -39,6 +39,33 @@ docker build --pull --no-cache -t codex-auditor-web .
 - 终端会话默认落在非 root 的 `admin` 用户下 (zsh + oh-my-zsh)。
 - `admin` 具有容器内免密 root：直接 `sudo -i` / `sudo <cmd>`。
 - `admin` 本身密码锁定，登录靠 Web 认证与 docker exec，不再暴露 SSH。
+
+## 多窗口与后台运行
+
+ttyd 只是终端的一个“显示器”：真正的终端会话跑在容器内的 tmux server 里。页面刷新、关闭或网络波动只会杀掉 tmux 的 attach 客户端，tmux 会话中运行的 agent / 命令不会中断，重新打开页面即可继续。
+
+tmux 会话按 URL 参数命名：
+
+- 不带参数：`agent-default`
+- `?arg=task1`：`agent-task1`（`?arg=` 的值为 `[A-Za-z0-9_-]` 组成的名字）
+- `?arg=` 依赖 ttyd 的 `--url-arg`，参数名必须是 `arg`
+
+每个连接执行 `tmux new-session -A -s agent-<name>`：会话已存在就 attach，不存在才创建。因此刷新页面、断线重连都不会新建会话，只会重新连回同一个 `agent-<name>`。
+
+同一个名字在多个页面打开时会共享同一个 tmux 会话（也共享 current window）；需要互不干扰的页面请使用不同的 `?arg=` 名字。每个不同的名字会留下一个持久会话，刷新/重连不会新增；会话会一直保留到手动 `tmux kill-session -t agent-xxx`，`tmux ls` 可以查看所有会话，少量会话堆积是预期行为。
+
+每次打开 Web 终端会弹出一个容器信息面板：hostname、uptime、CPU / 内存 / 磁盘占用、当前 tmux 会话列表。按任意键或 10 秒后关闭；也可以随时在终端里运行 `container-info` 手动查看。
+
+## tmux 配置
+
+镜像内的 tmux 配置源文件是 `conf/tmux.conf`，构建时安装为 `/etc/tmux.conf`，后续针对项目调整直接改这个文件即可。当前默认：
+
+- `buffer-limit 1`：自动 paste buffer 最多保留 1 个；
+- `set-clipboard external`：tmux 复制时通过 OSC 52 写入浏览器剪贴板，同时不允许应用通过 OSC 52 创建 tmux buffer；
+- copy mode 的鼠标 / 键盘复制绑定了 `-P`：复制内容不写入 tmux paste buffer，只写浏览器剪贴板。想恢复 tmux 内部 buffer（`prefix + ]`），删掉对应绑定里的 `-P` 即可。复制后粘贴请用浏览器 Ctrl+V / Shift+Insert，而不是 `prefix + ]`；
+- 默认不启用 tmux 鼠标接管；需要通过 tmux 滚轮滚动或点击选择窗格时，取消 `set -g mouse on` 的注释。
+
+在 Web 终端里也可以按住 Shift 拖选，使用 ttyd/xterm.js 自身的选中复制（完全不经过 tmux）。已有容器内修改配置后可用 `tmux source-file /etc/tmux.conf` 立即生效。
 
 ## 环境变量
 

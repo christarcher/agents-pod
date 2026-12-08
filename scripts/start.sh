@@ -71,4 +71,4 @@ echo "[+] ttyd started on :7681 (user: admin)"
 # 以 admin 用户运行 ttyd, 终端会话落在 admin 下 (sudo 免密可用 root)
 exec runuser -u admin -- \
     env HOME=/home/admin USER=admin LOGNAME=admin SHELL=/usr/bin/zsh TERM=xterm-256color \
-    ttyd --writable -c "admin:${PASSWORD}" -t 'unicodeVersion=11' /tmux.sh
+    ttyd --writable --url-arg -c "admin:${PASSWORD}" -t 'unicodeVersion=11' /tmux.sh
