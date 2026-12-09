@@ -117,6 +117,7 @@ tmux 会话按 URL 参数命名：
 - `iclaude` = `claude --dangerously-skip-permissions --system-prompt-file /data/.SYSTEM.md`，放在 admin 的 `~/.local/bin` 下，跳过交互式权限提示并固定使用 `/data/.SYSTEM.md` 作为系统提示词，仅在可无人值守运行的环境中使用。
 - `cc-switch`：构建时取 [cc-switch-cli](https://github.com/SaladDay/cc-switch-cli) 最新 release。provider / profile 的添加、导入与切换都通过它完成（终端里运行 `cc-switch` 进入 TUI，可一键导入），当前只管理 Claude provider，不再通过环境变量注入 API 配置。
 - `omnigent` / `omni`：Omnigent 的 CLI，安装在 admin 的 `~/.local/bin`，同时软链到 `/usr/local/bin`。Web UI 通过 supervisord 启动。
+- Omnigent New Chat 的默认工作目录：优先取浏览器本地记录的最近 workspace；没有记录时取 host 的 home。镜像把 `omnigent-host` 的 `HOME` 设为 `/data/workspace`，因此新的默认工作目录是 `/data/workspace`。Omnigent 配置/状态仍由 `OMNIGENT_CONFIG_HOME` / `OMNIGENT_DATA_DIR` 保存在 `/data/.omnigent`；`/data/workspace/.omnigent` 是指向它的隐藏 symlink，用于兼容按 `~/.omnigent` 查找的代码路径。浏览器里已缓存的 `/home/admin` recent 需要清掉或重新选择 `/data/workspace` 一次才会切换。
 
 升级 Omnigent / bundled Claude CLI：
 

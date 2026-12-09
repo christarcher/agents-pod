@@ -53,11 +53,20 @@ source "$ENV_FILE"
 
 # ---- 3. 持久化目录 & 家目录链接 (兼容首次挂载空 /data 的情况) ----
 mkdir -p /data/workspace /data/.claude /data/.cc-switch /data/.omnigent /data/tools
+mkdir -p /data/.omnigent/.config /data/.omnigent/.cache /data/.omnigent/.local/share /data/.omnigent/.local/state
 chown admin:admin /data
 chown -R admin:admin /data/workspace /data/.claude /data/.cc-switch /data/.omnigent 2>/dev/null
 ln -sfn /data/.claude    /home/admin/.claude
 ln -sfn /data/.cc-switch /home/admin/.cc-switch
 ln -sfn /data/.omnigent  /home/admin/.omnigent
+
+# omnigent-host runs with HOME=/data/workspace (so the Web UI's default
+# workspace is /data/workspace). Some Omnigent code paths still resolve
+# ~/.omnigent directly, so keep that pointing at the real data dir.
+if [ ! -e /data/workspace/.omnigent ] && [ ! -L /data/workspace/.omnigent ]; then
+    ln -s /data/.omnigent /data/workspace/.omnigent
+fi
+chown -h admin:admin /data/workspace/.omnigent 2>/dev/null || true
 
 # 首次启动灌入 Omnigent 用户配置；已有配置不覆盖
 if [ ! -f /data/.omnigent/config.yaml ]; then
