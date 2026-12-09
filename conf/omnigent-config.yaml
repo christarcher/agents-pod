@@ -1,0 +1,7 @@
+# User-level Omnigent config, copied to /data/.omnigent/config.yaml on first
+# start. Claude-only image: default to Claude Code through the iclaude wrapper
+# (bypass permissions + /data/.SYSTEM.md).
+harness:
+  default: claude-native
+  claude-native:
+    command: /home/admin/.local/bin/iclaude

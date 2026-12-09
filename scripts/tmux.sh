@@ -5,7 +5,7 @@ if [ -n "${TMUX}" ]; then
     exec "${SHELL:-/bin/bash}" --login
 fi
 
-# ttyd --url-arg: /?arg=task1 → $1=task1；无参数时使用 default
+# ttyd --url-arg: /ttyd/?arg=task1 → $1=task1；无参数时使用 default
 # 只接受安全字符，非法值回落到 default
 NAME="${1:-default}"
 case "${NAME}" in

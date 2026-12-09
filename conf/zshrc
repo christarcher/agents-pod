@@ -33,24 +33,23 @@ export LANG=zh_CN.UTF-8
 export LC_ALL=zh_CN.UTF-8
 export EDITOR=vim
 
-# --- Codex / Claude Code / cc-switch 持久化目录 ------------------------------
-export CODEX_HOME="/data/.codex"
+# --- Claude Code / cc-switch / Omnigent 持久化目录 ----------------------------
 export CLAUDE_CONFIG_DIR="/data/.claude"
 export CC_SWITCH_CONFIG_DIR="/data/.cc-switch"
+export OMNIGENT_DATA_DIR="/data/.omnigent"
+export OMNIGENT_CONFIG_HOME="/data/.omnigent"
 
-# --- Claude Code: 关闭遥测 / 错误上报 -----------------------------------------
+# --- Claude Code: 关闭遥测 / 错误上报 / 自动升级 ------------------------------
 export DISABLE_TELEMETRY=1
 export DISABLE_ERROR_REPORTING=1
+export DISABLE_AUTOUPDATER=1
 export CLAUDE_CODE_ENABLE_TELEMETRY=0
 
 # --- Claude Code: 跳过包括 bypass 模式下仍会询问的权限 -------------------------
 export CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1
 
-# --- npm: per-user global prefix ---------------------------------------------
-# `npm install -g <pkg>` installs into ~/.npm-global instead of /usr/local,
-# so the non-root admin user can add/update global CLIs without sudo.
-export NPM_CONFIG_PREFIX="$HOME/.npm-global"
-export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$PATH"
+# --- user-local binaries (iclaude / omnigent / uv tools) ----------------------
+export PATH="$HOME/.local/bin:$PATH"
 
 # --- 容器环境变量 & 用户自定义 --------------------------------------------------
 [ -f /etc/audit-env ] && source /etc/audit-env

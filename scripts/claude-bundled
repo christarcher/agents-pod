@@ -1,0 +1,27 @@
+#!/bin/sh
+# Expose the Claude Code CLI bundled inside claude-agent-sdk as `claude`.
+#
+# Omnigent installs claude-agent-sdk into the admin user's uv tool directory.
+# The path contains a Python-version component, so resolve it dynamically
+# instead of hard-coding lib/python3.12/site-packages.
+set -eu
+
+# The binary is shipped by claude-agent-sdk; uv may upgrade the venv in place.
+# Keep auto-update off by default so a binary fetched by uv never rewrites
+# itself behind uv's back.
+DISABLE_AUTOUPDATER="${DISABLE_AUTOUPDATER:-1}"
+export DISABLE_AUTOUPDATER
+
+for root in \
+    /home/admin/.local/share/uv/tools/omnigent \
+    /opt/uv-tools/omnigent
+do
+    [ -d "$root" ] || continue
+    bundled="$(find "$root" -path '*/claude_agent_sdk/_bundled/claude' -print -quit 2>/dev/null || true)"
+    if [ -n "${bundled:-}" ] && [ -x "$bundled" ]; then
+        exec "$bundled" "$@"
+    fi
+done
+
+echo "claude-bundled: bundled Claude CLI not found; reinstall Omnigent with uv" >&2
+exit 127

@@ -1,18 +1,32 @@
 #!/bin/bash
 
-# ---- 1. 密码 (HTTP / ttyd 认证; root 密码供 docker exec 后 su 使用) ----
+# ---- 1. 密码 (nginx Basic Auth; root 密码供 docker exec 后 su 使用) ----
 PASSWORD="${PASSWORD:-0raysnb}"
+export PASSWORD
 echo "root:${PASSWORD}" | chpasswd 2>/dev/null
 
 # ---- 2. 基础环境变量 (目录指向与遥测开关, 与 provider 配置无关) ----
 # provider / profile 的切换完全交给 cc-switch-cli 管理, 不再通过环境变量注入 API 配置
+#
+# Omnigent 的 WebSocket origin 白名单：PUBLIC_HOSTS 是浏览器实际访问的
+# 裸 host[:port]（例如 audit.example.com），多个值用逗号分隔。
+OMNIGENT_WS_ALLOWED_ORIGINS="${OMNIGENT_WS_ALLOWED_ORIGINS:-}"
+if [ -z "$OMNIGENT_WS_ALLOWED_ORIGINS" ] && [ -n "${PUBLIC_HOSTS:-}" ]; then
+    OMNIGENT_WS_ALLOWED_ORIGINS="https://${PUBLIC_HOSTS//,/https://}"
+fi
+export OMNIGENT_WS_ALLOWED_ORIGINS
+
 ENV_FILE="/etc/audit-env"
 cat > "$ENV_FILE" << EOF
 export LANG=zh_CN.UTF-8
 export LC_ALL=zh_CN.UTF-8
-export CODEX_HOME="/data/.codex"
 export CLAUDE_CONFIG_DIR="/data/.claude"
 export CC_SWITCH_CONFIG_DIR="/data/.cc-switch"
+export OMNIGENT_DATA_DIR="/data/.omnigent"
+export OMNIGENT_CONFIG_HOME="/data/.omnigent"
+export OMNIGENT_AUTH_ENABLED=0
+export OMNIGENT_WS_ALLOWED_ORIGINS="${OMNIGENT_WS_ALLOWED_ORIGINS}"
+export DISABLE_AUTOUPDATER=1
 export DISABLE_TELEMETRY=1
 export DISABLE_ERROR_REPORTING=1
 export CLAUDE_CODE_ENABLE_TELEMETRY=0
@@ -34,41 +48,57 @@ EOF
 fi
 
 chmod 644 "$ENV_FILE"
+# 让 start.sh、custom.sh 以及随后 exec 的 supervisord 继承这些变量
+source "$ENV_FILE"
 
 # ---- 3. 持久化目录 & 家目录链接 (兼容首次挂载空 /data 的情况) ----
-mkdir -p /data/workspace /data/.codex /data/.claude /data/.cc-switch /data/tools
-chown -R admin:admin /data/workspace /data/.codex /data/.claude /data/.cc-switch 2>/dev/null
-ln -sfn /data/.codex    /home/admin/.codex
-ln -sfn /data/.claude   /home/admin/.claude
+mkdir -p /data/workspace /data/.claude /data/.cc-switch /data/.omnigent /data/tools
+chown admin:admin /data
+chown -R admin:admin /data/workspace /data/.claude /data/.cc-switch /data/.omnigent 2>/dev/null
+ln -sfn /data/.claude    /home/admin/.claude
 ln -sfn /data/.cc-switch /home/admin/.cc-switch
+ln -sfn /data/.omnigent  /home/admin/.omnigent
+
+# 首次启动灌入 Omnigent 用户配置；已有配置不覆盖
+if [ ! -f /data/.omnigent/config.yaml ]; then
+    cp /etc/omnigent-config.yaml /data/.omnigent/config.yaml
+    chown admin:admin /data/.omnigent/config.yaml
+fi
+
+# /data 被 bind mount 覆盖时镜像里的 .SYSTEM.md 会消失；从 /etc 补一份。
+# iclaude 以 admin 运行，必须保证文件可读。
+if [ ! -f /data/.SYSTEM.md ]; then
+    cp /etc/SYSTEM.md /data/.SYSTEM.md
+fi
+chown admin:admin /data/.SYSTEM.md
+chmod 644 /data/.SYSTEM.md
 
 # ---- 4. 用户自定义 ----
 [ -f /data/custom.sh ] && source /data/custom.sh || echo "[!] custom.sh failed, continuing..."
 
-# ---- 5. 启动服务 ----
+# ---- 5. 启动服务 (supervisord 作为 PID 1 管理 nginx / filebrowser / ttyd / Omnigent) ----
 export LANG=zh_CN.UTF-8
 export LC_ALL=zh_CN.UTF-8
 
 # HTTP端认证
 echo "admin:$(openssl passwd -6 "$PASSWORD")" > /etc/nginx/.htpasswd
 
-/usr/sbin/nginx && echo "[+] nginx started on :8981"
-
 FB_DB="/data/.filebrowser.db"
 if [ ! -f "$FB_DB" ]; then
     echo "[+] filebrowser: first run, initializing..."
     filebrowser config init -d "$FB_DB"
-    filebrowser users add admin "${PASSWORD}-default" -d "$FB_DB" --perm.admin
-    filebrowser config set -d "$FB_DB" --baseURL /files --root /data/ --auth.method=noauth
+    # auth.method=noauth: this password is never used for login; the user only
+    # exists to carry filebrowser's admin permissions.
+    filebrowser users add admin "$(openssl rand -hex 16)" -d "$FB_DB" --perm.admin
 else
     echo "[+] filebrowser: using existing database"
 fi
+# Enforce the nginx-only auth model on every start (idempotent).
+filebrowser config set -d "$FB_DB" --baseURL /files --root /data/ --auth.method=noauth
+# filebrowser runs as admin; make sure the DB and any SQLite WAL/journal files
+# are writable by that user (uploads are then owned by admin, no sudo needed).
+chown admin:admin /data/.filebrowser.db* 2>/dev/null || true
 
-filebrowser -d "$FB_DB" &
-echo "[+] filebrowser started on :8080/files/"
-
-echo "[+] ttyd started on :7681 (user: admin)"
-# 以 admin 用户运行 ttyd, 终端会话落在 admin 下 (sudo 免密可用 root)
-exec runuser -u admin -- \
-    env HOME=/home/admin USER=admin LOGNAME=admin SHELL=/usr/bin/zsh TERM=xterm-256color \
-    ttyd --writable --url-arg -c "admin:${PASSWORD}" -t 'unicodeVersion=11' /tmux.sh
+echo "[+] starting supervisord (nginx / filebrowser / ttyd / omnigent)"
+export PASSWORD
+exec /usr/bin/supervisord -c /etc/supervisord.conf
