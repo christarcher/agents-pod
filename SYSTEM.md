@@ -20,7 +20,7 @@ This is an isolated Linux container for code auditing and related security work.
 - Shell: zsh with oh-my-zsh for the `admin` user; `sudo -i` or `sudo -s` gives an interactive root shell.
 - AI CLI configuration: `cc-switch` manages Claude provider configs under `/data/.cc-switch` and `/data/.claude` (persistent under `/data`). Omnigent state and its user config live under `/data/.omnigent`; its Web UI is served at `/`.
 - Services and terminal tools: tmux, ttyd (Web UI at `/ttyd/`), File Browser, Nginx, supervisord, and Omnigent (Web UI at `/`).
-- Web access: nginx Basic Auth on :8981 is the only authentication gate. ttyd, Omnigent, and File Browser listen on `127.0.0.1` and run without their own authentication. File Browser runs as `admin`, so files uploaded through it are owned by `admin` and do not need a sudo chown.
+- Web access: nginx Basic Auth on :8981 is the only authentication gate. ttyd, Omnigent, and File Browser listen on `127.0.0.1` and run without their own authentication. nginx rewrites the `Origin` header to loopback for Omnigent, so its local-mode multipart/WebSocket origin checks accept LAN/domain access. File Browser runs as `admin`, so files uploaded through it are owned by `admin` and do not need a sudo chown.
 
 If a required tool is missing, install it directly.
 

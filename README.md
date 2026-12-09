@@ -91,7 +91,7 @@ tmux 会话按 URL 参数命名：
 
 不再支持通过环境变量注入 API 配置（`OPENAI_API_KEY` / `OPENAI_BASE_URL` 已移除）。provider / profile 的添加与切换完全交给 cc-switch-cli，配置持久化在 `/data` 下，挂载卷后不会丢失。
 
-> **Omnigent WebSocket origin**：通过 `http://localhost:8981` 访问不需要额外配置；通过局域网 IP（如 `http://192.168.1.10:8981`）访问时，浏览器 Origin 不是 loopback，需要设置 `OMNIGENT_WS_ALLOWED_ORIGINS=http://192.168.1.10:8981`（包含端口）。`PUBLIC_HOSTS` 仅用于公网 HTTPS 反代场景，会自动生成 `https://<host>`。
+> **Omnigent Origin**：nginx 在转发到 Omnigent 时会把 `Origin` 重写为 loopback（`http://127.0.0.1:6767`），因此通过局域网 IP 或域名访问都不需要再设置 `OMNIGENT_WS_ALLOWED_ORIGINS`。`OMNIGENT_WS_ALLOWED_ORIGINS` / `PUBLIC_HOSTS` 仍保留，用于绕过 nginx 直连 Omnigent 或特殊反代场景。代价是 nginx Basic Auth 成为唯一的访问/CSRF 边界。
 
 `PROXY` 会同时设置大小写形式的 HTTP/HTTPS 代理环境变量，并为 Git 配置代理。Claude Code 的遥测、错误上报与自动升级默认关闭（`DISABLE_TELEMETRY=1`、`DISABLE_ERROR_REPORTING=1`、`DISABLE_AUTOUPDATER=1`、`CLAUDE_CODE_ENABLE_TELEMETRY=0`），并全局设置 `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1`。需要升级 Claude Code 时，用 uv 更新 Omnigent（见下文）。
 
