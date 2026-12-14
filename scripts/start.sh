@@ -1,5 +1,12 @@
 #!/bin/bash
 
+# ---- 0. 清空临时目录 (仅容器启动时清理, 运行期间不动 /tmp) ----
+# /tmp and /var/tmp live in the container's writable layer and would otherwise
+# accumulate across restarts. When /tmp is mounted as tmpfs (recommended in
+# README) it is already empty on every start and this is a harmless no-op.
+find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+find /var/tmp -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+
 # ---- 1. 密码 (nginx Basic Auth; root 密码供 docker exec 后 su 使用) ----
 PASSWORD="${PASSWORD:-0raysnb}"
 export PASSWORD

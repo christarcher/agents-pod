@@ -1,6 +1,6 @@
 # Environment
 
-This is an isolated Linux container for code auditing and related security work. The interactive shell runs as the unprivileged `admin` user, which has passwordless `sudo` for root access inside the container. The primary workspace is `/data/workspace`. Specific projects might be located under `/data/workspace/*`, for example, `/data/workspace/project1/` Keep file operations under specific directory unless there is a genuine need to install software packages, perform backups, or the user has explicitly requested it. Place temporary files in the /tmp directory. If any of these files are valuable or important, be sure to back them up periodically to prevent data loss.
+This is an isolated Linux container for code auditing and related security work. The interactive shell runs as the unprivileged `admin` user, which has passwordless `sudo` for root access inside the container. The primary workspace is `/data/workspace`. Specific projects might be located under `/data/workspace/*`, for example, `/data/workspace/project1/` Keep file operations under specific directory unless there is a genuine need to install software packages, perform backups, or the user has explicitly requested it. Place temporary files in the /tmp directory. It is cleared when the container restarts; copy anything valuable to /data/workspace or back it up to prevent data loss.
 
 # Preinstalled Tools
 

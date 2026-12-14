@@ -11,10 +11,13 @@ docker run -d \
   -p 8981:8981 \
   -e PASSWORD="yourpassword" \
   -v agents-data:/data \
+  --tmpfs /tmp:rw,nosuid,nodev,size=2g,mode=1777 \
   <your-image>
 ```
 
 需要注意的是, 如果 `/data` 不挂载, 存储的配置会丢失。
+
+`--tmpfs /tmp:...` 让 `/tmp` 使用内存文件系统：容器停止/重启时自动清空，且 `size=2g` 限制其最大占用（详见下文“临时文件与 /tmp”）。不加也可以：`start.sh` 仍会在每次容器启动时清空 `/tmp`，只是运行期间没有体积上限。已有容器无法追加该挂载，需要删除后按上面的参数重建（`/data` 卷中的数据不受影响）。
 
 如需本地构建并确保重新获取 Ubuntu 基础镜像和动态安装的最新依赖，请禁用构建缓存：
 
@@ -58,6 +61,18 @@ tmux 会话按 URL 参数命名：
 同一个名字在多个页面打开时会共享同一个 tmux 会话（也共享 current window）；需要互不干扰的页面请使用不同的 `?arg=` 名字。每个不同的名字会留下一个持久会话，刷新/重连不会新增；会话会一直保留到手动 `tmux kill-session -t agent-xxx`，`tmux ls` 可以查看所有会话，少量会话堆积是预期行为。
 
 每次打开 Web 终端会弹出一个容器信息面板：hostname、uptime、CPU / 内存 / 磁盘占用、当前 tmux 会话列表。按任意键或 10 秒后关闭；也可以随时在终端里运行 `container-info` 手动查看。
+
+## 临时文件与 /tmp
+
+容器默认的 `/tmp` 位于可写层，`docker restart` 后仍会保留，AI agent / 构建产生的临时文件会持续堆积。推荐在运行时把它挂成 tmpfs（见“快速开始”）：
+
+- tmpfs 随容器停止/重启自动清空（`docker restart` 即可，不需要重建容器）；
+- `size=2g` 是硬上限，写满后进程收到 `ENOSPC`，不会撑爆宿主机磁盘。tmpfs 占用内存，且只在写入时实际占用；请根据可用内存调整大小。如果 agent 需要在 `/tmp` 放很大的构建产物，可以调大 `size`；不需要“重启清空”时可以去掉 `--tmpfs`，改用下面的兜底清理；
+- 默认权限 `1777`，`admin` 可正常读写；没有加 `noexec`，避免 agent 在 `/tmp` 运行临时脚本时失败。
+
+镜像内还有一层兜底，即使没有挂 tmpfs 也生效：
+
+- `start.sh` 在每次容器启动时清空 `/tmp` 与 `/var/tmp`。容器运行期间不会自动清理 `/tmp`（避免误删 Claude / Omnigent 或长时间运行 agent 正在使用的临时文件）。
 
 ## 进程管理
 
@@ -163,7 +178,7 @@ uv tool install --python 3.12 --with claude-agent-sdk omnigent
 
 ## 文件传输
 
-Web 终端 (ttyd) 内置 ZMODEM 与 trzsz 协议支持，镜像预装：
+Web 终端 (ttyd) 已开启 ZMODEM 与 trzsz 协议支持（启动参数 `-t enableZmodem=true -t enableTrzsz=true`），镜像预装：
 
 - `rz` / `sz` (lrzsz)
 - `trz` / `tsz` (trzsz, 默认安装)
